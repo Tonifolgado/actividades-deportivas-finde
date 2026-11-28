@@ -1,0 +1,8 @@
+{
+  "description": "Enlace entre este repo y su artefacto de Claude. El repo (rama main) es la fuente de verdad; el artefacto se republica desde aquí.",
+  "slug": "7d161e60-eeeb-44f0-a265-95af7dde6253",
+  "url": "https://claude.ai/artifact/GSt2NyCxAEVhao34xRJJan",
+  "title": "Actividades Deportivas Fin de Semana",
+  "publish": ["index.html"],
+  "capabilities": { "downloads": true }
+}
