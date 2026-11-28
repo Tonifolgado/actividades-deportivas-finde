@@ -4290,6 +4290,29 @@
 
       const totalCount = getSavedNotesCount();
       exportBtn.textContent = totalCount > 0 ? `⬇️ Exportar (${totalCount})` : '⬇️ Exportar (.json)';
+
+      state.confirmClearNote = false;
+      clearBtn.classList.remove('confirming');
+      clearBtn.textContent = 'Borrar nota';
+
+      const city = CITIES.find((c) => c.id === state.cityId);
+      const fac = city?.facilities.find((f) => f.id === state.facilityId);
+      if (!fac) {
+        emptyEl.style.display = 'block';
+        wrapEl.style.display = 'none';
+        statusEl.textContent = safeStorage.isPersistent() ? 'Guardado local' : 'Solo sesión';
+        statusEl.classList.remove('saved');
+        return;
+      }
+
+      emptyEl.style.display = 'none';
+      wrapEl.style.display = '';
+      labelEl.textContent = `📝 Nota para ${fac.name}`;
+
+      const entry = state.notes[fac.id];
+      const text = entry && typeof entry.text === 'string' ? entry.text : '';
+      textarea.value = text;
+
       if (text.trim().length > 0) {
         const ts = formatNoteTimestamp(entry.updatedAt);
         updatedEl.textContent = ts ? `Guardado: ${ts}` : 'Guardado en este navegador';
@@ -4363,16 +4386,40 @@
       };
 
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
       const dateStr = new Date().toISOString().slice(0, 10);
+      saveFile(`notas_actividades_finde_${dateStr}.json`, blob)
+        .then(() => showToast(`Copia descargada (${count} ${count === 1 ? 'nota' : 'notas'}).`))
+        .catch((err) => showToast(err && err.code === 'declined'
+          ? 'Descarga cancelada.'
+          : 'No se pudo descargar la copia en esta vista.', true));
+    }
+
+    // Guarda un archivo. Dentro de un artefacto de Claude las descargas directas
+    // están bloqueadas, así que se usa la capacidad `downloads`; fuera de Claude
+    // (abriendo el HTML en local) se usa la descarga clásica con <a download>.
+    let downloadsPromise = null;
+    function getDownloads() {
+      const c = window.claude;
+      if (!c || typeof c.use !== 'function') return Promise.resolve(null);
+      if (!downloadsPromise) downloadsPromise = Promise.resolve(c.use('downloads')).catch(() => null);
+      return downloadsPromise;
+    }
+
+    async function saveFile(filename, blob) {
+      if (window.claude && typeof window.claude.use === 'function') {
+        const downloads = await getDownloads();
+        if (!downloads) throw { code: 'unavailable' };
+        await downloads.save({ filename, data: blob });
+        return;
+      }
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `notas_actividades_finde_${dateStr}.json`;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast(`Copia descargada (${count} ${count === 1 ? 'nota' : 'notas'}).`);
     }
 
     function importNotesFromFile(file) {
@@ -4748,6 +4795,7 @@
       renderMapRouteAndMarkers();
       updateMapBanner();
       setTimeout(() => fitCurrentContext(), 60);
+      getDownloads(); // prepara la descarga de Claude, si la app corre como artefacto
     });
   </script>
 </body>
